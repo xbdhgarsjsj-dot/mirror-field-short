@@ -1,11 +1,11 @@
 import React from "react";
 import { Composition } from "remotion";
-import { MirrorField, type MirrorFieldProps } from "./MirrorField";
+import { MirrorField } from "./MirrorField";
 import { FPS, FRAMES, HEIGHT, WIDTH } from "./layout";
 
 export const Root: React.FC = () => (
   <>
-    <Composition<MirrorFieldProps>
+    <Composition
       id="MirrorField"
       component={MirrorField}
       durationInFrames={FRAMES}
@@ -14,7 +14,7 @@ export const Root: React.FC = () => (
       height={HEIGHT}
       defaultProps={{ captions: true }}
     />
-    <Composition<MirrorFieldProps>
+    <Composition
       id="MirrorFieldNoCaptions"
       component={MirrorField}
       durationInFrames={FRAMES}

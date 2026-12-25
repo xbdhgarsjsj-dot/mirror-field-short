@@ -1,5 +1,6 @@
 // Timeline, word-anchored dynamic camera paths, world animation state & Hinglish caption cards.
 import type { PlaceKey, SetAnimState } from "./sets";
+export { PLACE_X } from "./sets";
 import type { TimeMood } from "./lights_village";
 import { buildCaptionCards, WORDS_HI } from "./words_hi";
 

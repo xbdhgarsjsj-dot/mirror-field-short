@@ -64,7 +64,7 @@ function padosiWalk(f: number) {
 
   const swing = (A: [number, number, number], B: [number, number, number], t: number) => {
     const p = mix3(A, B, sm(t));
-    p[1] = ANKLE_Y + 0.14 * Math.sin(Math.PI * clamp(t));
+    p[1] = ANKLE_Y + 0.22 * Math.sin(Math.PI * Math.pow(clamp(t), 0.72));
     return p;
   };
   const footR = k === 0 ? swing(R0, R1, q) : k === 1 ? R1 : swing(R1, R2, q);
@@ -88,7 +88,8 @@ export function kisaanPoseLocal(F: number): CharPose3D {
     const feet = stanceFeet(hx, hz, turn, 0.13);
     const work = Math.sin(f * 0.22);
     const tieReach = sh.id === "S01_hook" || sh.id === "S04_tie";
-    const stakeTouch: [number, number, number] = [-0.81, 1.05 + 0.015 * work, -0.53];
+    // Stake at [-0.85, -0.55] r=0.042 + hand r=0.044 => contact center distance 0.088 m
+    const stakeTouch: [number, number, number] = [-0.773, 1.05 + 0.015 * work, -0.509];
     const mood: ExprMood = f < 45 ? "focus" : f < 206 ? "smirk" : f < 275 ? "focus" : "determined";
     return {
       hips: [hx, 0.87, hz],
@@ -108,8 +109,8 @@ export function kisaanPoseLocal(F: number): CharPose3D {
     const hx = -1.85, hz = 1.62, turn = -0.68;
     const feet = stanceFeet(hx, hz, turn, 0.13);
     const reachUp = ramp(f, 822, 858);
-    // Pole at [-2.35, 1.35] radius 0.055 => outer surface facing KISAAN is [-2.30, y, 1.38]
-    const handR = mix3([-1.72, 0.88, 1.72], [-2.28, 1.68, 1.38], reachUp);
+    // Pole at [-2.35, 1.35] radius 0.052 + hand r=0.044 => contact center distance 0.098 m
+    const handR = mix3([-1.72, 0.88, 1.72], [-2.264, 1.68, 1.397], reachUp);
     return {
       hips: [hx, 0.87, hz],
       turn,
@@ -132,7 +133,7 @@ export function kisaanPoseLocal(F: number): CharPose3D {
     lean: [0.02, -0.03],
     headYaw: 0.28,
     ...feet,
-    handR: [1.09, 1.05, -1.63],
+    handR: [1.126, 1.05, -1.605],
     handL: [1.56, 0.88, -1.24],
     face: { mood: "proud", blink: blk, look: [0.1, 0] },
   };
