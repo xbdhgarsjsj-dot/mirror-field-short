@@ -21,6 +21,11 @@ on:
         required: false
         default: ''
         type: string
+      force_shards:
+        description: 'Optional comma-separated shard indices (e.g. 18,19) to re-render instead of reusing'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -74,8 +79,9 @@ jobs:
         run: |
           mkdir -p shard_out
           BASE="${{ github.event.inputs.base_render_run_id }}"
+          FORCE=",${{ github.event.inputs.force_shards }},"
           PAD=$(printf "%02d" "${{ matrix.shard }}")
-          if [ -n "$BASE" ] && gh run download "$BASE" -n "render-shard-${{ matrix.shard }}" -D shard_out 2>/dev/null; then
+          if [ -n "$BASE" ] && ! echo "$FORCE" | grep -q ",${{ matrix.shard }}," && gh run download "$BASE" -n "render-shard-${{ matrix.shard }}" -D shard_out 2>/dev/null; then
             if [ -f "shard_out/cap_${PAD}.mp4" ] && [ -f "shard_out/nocap_${PAD}.mp4" ]; then
               echo "reused=true" >> "$GITHUB_OUTPUT"
               echo "Reused shard ${{ matrix.shard }} from run $BASE"

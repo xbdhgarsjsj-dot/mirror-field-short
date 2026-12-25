@@ -131,7 +131,7 @@ export function kisaanPoseLocal(F: number): CharPose3D {
   }
 
   // S11 Morning Payoff (f1189..1266) next to intact mirror [1.05, -1.65] in morning_final
-  const hx = 1.44, hz = -1.42, turn = -0.52;
+  const hx = 1.56, hz = -1.42, turn = -0.48;
   const feet = stanceFeet(hx, hz, turn, 0.14);
   return {
     hips: [hx, 0.87, hz],
@@ -139,7 +139,7 @@ export function kisaanPoseLocal(F: number): CharPose3D {
     lean: [0.02, -0.03],
     headYaw: 0.28,
     ...feet,
-    handR: [1.126, 1.05, -1.605],
+    handR: [1.131, 1.05, -1.617],
     handL: charLocal(hx, hz, turn, -0.26, 0.90, 0.16),
     face: { mood: "proud", blink: blk, look: [0.1, 0] },
   };

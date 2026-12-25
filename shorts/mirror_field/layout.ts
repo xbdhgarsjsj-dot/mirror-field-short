@@ -177,11 +177,11 @@ export function camLocal(F: number): CamLocal {
       ]);
 
     case "S11_payoff":
-      // Morning payoff: wide pan across trampled ruined neighbor field (stunned villagers) -> intact golden field + proud farmer
+      // Morning payoff: wide pan across trampled ruined neighbor field (stunned villagers) -> intact golden field + proud farmer (clear of bulb pole!)
       return seg(f, [
         { f: 1189, pos: [-3.10, 1.48, 2.60], target: [-3.10, 1.32, -1.50], fov: 90, roll: 0 },
-        { f: 1230, pos: [0.35, 1.45, 2.45], target: [1.10, 1.38, -1.45], fov: 88, roll: 0 },
-        { f: 1266, pos: [1.88, 1.34, 0.45], target: [1.28, 1.36, -1.48], fov: 84, roll: 0 },
+        { f: 1228, pos: [0.35, 1.48, 2.55], target: [1.10, 1.38, -1.45], fov: 88, roll: 0 },
+        { f: 1266, pos: [1.95, 1.38, 1.85], target: [1.34, 1.36, -1.48], fov: 84, roll: 0 },
       ]);
   }
 }
