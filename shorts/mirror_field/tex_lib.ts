@@ -203,15 +203,15 @@ export function plowedSoilPair(base = "#6f4a2b", seed = 7, rep: [number, number]
       }
     }
 
-    // Soil clods, pebbles, & dry straw flecks
-    for (let i = 0; i < 520; i++) {
-      const x = R() * W, y = R() * H, r = 1.5 + R() * 5.2;
+    // Fine soil clods, pebbles, & dry straw flecks
+    for (let i = 0; i < 900; i++) {
+      const x = R() * W, y = R() * H, r = 0.9 + R() * 2.3;
       const tone = R();
-      gc.fillStyle = tone > 0.78 ? "#c9a66b" : tone > 0.45 ? "#8b603b" : "#3f2715";
+      gc.fillStyle = tone > 0.82 ? "#947049" : tone > 0.45 ? "#6d4b2d" : "#3c2414";
       gc.beginPath();
       gc.ellipse(x, y, r * (0.8 + R() * 0.7), r * (0.6 + R() * 0.5), R() * 3, 0, Math.PI * 2);
       gc.fill();
-      gb.fillStyle = tone > 0.5 ? "#c8c8c8" : "#4a4a4a";
+      gb.fillStyle = tone > 0.5 ? "#bdbdbd" : "#4a4a4a";
       gb.beginPath();
       gb.arc(x, y, r * 0.9, 0, Math.PI * 2);
       gb.fill();

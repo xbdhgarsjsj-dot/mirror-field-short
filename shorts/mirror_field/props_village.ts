@@ -79,23 +79,23 @@ export function buildMirrorStake(seed = 1, opts: { h?: number; tiltX?: number; t
   mound.receiveShadow = true; mound.castShadow = true;
   g.add(mound);
 
-  // Wooden stake with bark bevel
+  // Wooden stake with bark bevel (stops behind mirror top so zero wood pokes through glass!)
   const A = new Builder();
-  A.cyl(0.042, h, mStake, 0, h * 0.5, 0, [0, 0, 0], 10, 0.036);
+  A.cyl(0.042, h * 0.86, mStake, 0, h * 0.43, -0.015, [0, 0, 0], 10, 0.036);
   // Diagonal support strut driven into soil behind stake
-  A.cyl(0.028, h * 0.68, mStake, 0, h * 0.28, -0.22, [0.58, 0, 0], 8, 0.025);
+  A.cyl(0.028, h * 0.62, mStake, 0, h * 0.26, -0.23, [0.58, 0, 0], 8, 0.025);
   g.add(A.done(true));
 
-  // Head pivot for mirror + rope wrap (animates in wind gusts!)
+  // Head pivot for mirror + rope wrap (animates in wind gusts; sits cleanly in front of stake!)
   const head = new THREE.Group();
-  head.position.set(0, h * 0.84, 0.04);
+  head.position.set(0, h * 0.82, 0.095);
   const baseTilt: [number, number, number] = [opts.tiltX ?? -0.14, opts.tiltY ?? 0.08, opts.tiltZ ?? 0.05];
   head.rotation.set(...baseTilt);
 
-  // Jute rope lashing coils tying mirror bracket to stake
+  // Jute rope lashing coils tying mirror bracket to stake behind backboard (never piercing front glass)
   for (let i = 0; i < 4; i++) {
-    const coil = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.011, 8, 16), mRope);
-    coil.position.set(0, -0.06 + i * 0.035, -0.02);
+    const coil = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.011, 8, 16), mRope);
+    coil.position.set(0, -0.06 + i * 0.034, -0.095);
     coil.rotation.x = Math.PI / 2 + (i % 2 ? 0.16 : -0.16);
     coil.castShadow = true;
     head.add(coil);
@@ -140,36 +140,45 @@ export function buildShatteredMirror(seed = 99): THREE.Group {
   const mGlass = makeMirrorGlassMat(`shat_${seed}`);
   mGlass.side = THREE.DoubleSide;
 
-  // Snapped leaning stump
-  const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 0.52, 8), mStake);
-  stump.position.set(0, 0.22, 0);
-  stump.rotation.set(0.18, 0, -0.32);
+  // Snapped leaning stump (clearly protruding above soil)
+  const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.046, 0.68, 8), mStake);
+  stump.position.set(0, 0.29, 0);
+  stump.rotation.set(0.22, 0, -0.34);
   stump.castShadow = true;
   g.add(stump);
 
-  // Fallen broken wooden frame lying crooked on soil
+  // Fallen broken wooden frame lying crooked & tilted up against clods so clearly visible
   const fallen = new THREE.Group();
-  fallen.position.set(0.32, 0.05, 0.22);
-  fallen.rotation.set(-1.38, 0.25, 0.48);
+  fallen.position.set(0.26, 0.19, 0.20);
+  fallen.rotation.set(-0.92, 0.28, 0.38);
   const A = new Builder();
-  A.box(0.44, 0.045, 0.04, mStake, 0, 0.25, 0, 0.01);
-  A.box(0.44, 0.045, 0.04, mStake, 0, -0.25, 0, 0.01);
-  A.box(0.045, 0.50, 0.04, mStake, -0.21, 0, 0, 0.01);
-  A.box(0.045, 0.34, 0.04, mStake, 0.21, -0.07, 0, 0.01, [0, 0, 0.18]);
+  A.box(0.46, 0.048, 0.045, mStake, 0, 0.25, 0, 0.01);
+  A.box(0.46, 0.048, 0.045, mStake, 0, -0.25, 0, 0.01);
+  A.box(0.048, 0.52, 0.045, mStake, -0.21, 0, 0, 0.01);
+  A.box(0.048, 0.36, 0.045, mStake, 0.21, -0.07, 0, 0.01, [0, 0, 0.22]);
   fallen.add(A.done(true));
+  // Remaining cracked triangular glass pane still wedged inside fallen frame
+  const cracked = new THREE.Shape();
+  cracked.moveTo(-0.19, -0.22);
+  cracked.lineTo(0.18, -0.22);
+  cracked.lineTo(-0.04, 0.20);
+  cracked.lineTo(-0.19, 0.08);
+  cracked.closePath();
+  const crackedPane = new THREE.Mesh(new THREE.ExtrudeGeometry(cracked, { depth: 0.008, bevelEnabled: false }), mGlass);
+  fallen.add(crackedPane);
   g.add(fallen);
 
-  // Jagged mirror shards glinting in dirt
+  // Jagged mirror shards glinting visibly above dirt
   const R = rnd(seed * 41);
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 11; i++) {
     const sh = new THREE.Shape();
     sh.moveTo(0, 0);
-    sh.lineTo(0.09 + R() * 0.12, 0.02 + R() * 0.05);
-    sh.lineTo(0.03 + R() * 0.06, 0.11 + R() * 0.11);
+    sh.lineTo(0.11 + R() * 0.14, 0.03 + R() * 0.06);
+    sh.lineTo(0.04 + R() * 0.07, 0.13 + R() * 0.12);
     sh.closePath();
-    const shard = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.006, bevelEnabled: false }), mGlass);
-    shard.position.set(0.18 + (R() - 0.5) * 0.52, 0.015 + R() * 0.02, 0.18 + (R() - 0.5) * 0.44);
-    shard.rotation.set(-Math.PI / 2 + (R() - 0.5) * 0.45, R() * Math.PI * 2, (R() - 0.5) * 0.3);
+    const shard = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.008, bevelEnabled: false }), mGlass);
+    shard.position.set(0.16 + (R() - 0.5) * 0.58, 0.045 + R() * 0.04, 0.22 + (R() - 0.5) * 0.48);
+    shard.rotation.set(-Math.PI / 2 + (R() - 0.5) * 0.65, R() * Math.PI * 2, (R() - 0.5) * 0.45);
     shard.castShadow = true;
     g.add(shard);
   }
@@ -314,14 +323,20 @@ export function buildScarecrow(): { group: THREE.Group; crowWings: THREE.Group[]
   }
   g.add(A.done(true));
 
-  // Stitched button eyes on burlap head
+  // Stitched button eyes & crooked sewn burlap grin on face
   const mBtn = onceMat("scarecrowBtn", () => new THREE.MeshStandardMaterial({ color: "#1c1412", roughness: 0.4 }));
   for (const sx of [-1, 1]) {
-    const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.014, 12), mBtn);
+    const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.016, 12), mBtn);
     btn.rotation.x = Math.PI / 2;
-    btn.position.set(0.03 + sx * 0.065, 1.78, 0.185);
+    btn.position.set(0.03 + sx * 0.068, 1.79, 0.185);
     g.add(btn);
   }
+  const smilePts = [
+    new THREE.Vector3(-0.04, 1.69, 0.182),
+    new THREE.Vector3(0.03, 1.67, 0.194),
+    new THREE.Vector3(0.10, 1.70, 0.182),
+  ];
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(smilePts), 8, 0.009, 6, false), mBtn));
 
   // Two crows comfortably resting on the scarecrow's hat & shoulder!
   const crowWings: THREE.Group[] = [];
@@ -649,9 +664,10 @@ export function buildBird(kind: "crow" | "sparrow", scale = 1): { group: THREE.G
   };
 }
 
-/** Instanced golden wheat field with wind-sway vertex shader & curved stalks + bearded grain heads */
+/** Instanced golden wheat field with wind-sway vertex shader & curved stalks + pointed bearded grain heads */
 export function buildWheatField(opts: {
   x0: number; x1: number; z0: number; z1: number; count: number; seed?: number; broken?: boolean;
+  clearLanes?: { x0: number; x1: number; z0: number; z1: number; stompScale?: number }[];
 }) {
   const R = rnd((opts.seed ?? 19) * 113);
   const stalkTex = cachedTex("wheat_stalk", 128, 256, (g, W, H) => {
@@ -661,7 +677,6 @@ export function buildWheatField(opts: {
     gr.addColorStop(0.72, "#e8c456");
     gr.addColorStop(1, "#f7dc7a");
     g.fillStyle = gr; g.fillRect(0, 0, W, H);
-    // Individual bearded grain kernels in top 32%
     for (let y = 6; y < H * 0.34; y += 12) {
       g.fillStyle = y % 24 === 0 ? "#ffeaa0" : "#b88424";
       g.beginPath(); g.ellipse(W * 0.34, y, 22, 8, -0.4, 0, Math.PI * 2); g.fill();
@@ -669,7 +684,7 @@ export function buildWheatField(opts: {
     }
   });
 
-  // Single curved wheat stalk + grain spike geometry merged cleanly with calibrated UVs
+  // Tapered spindle grain ear + slender awns + thin natural stem (NO blunt cut cylinders!)
   const A = new Builder();
   const mPlaceholder = new THREE.MeshStandardMaterial({ map: stalkTex, roughness: 0.78 });
   const remapV = (g: THREE.BufferGeometry, v0: number, v1: number) => {
@@ -677,10 +692,18 @@ export function buildWheatField(opts: {
     for (let i = 0; i < uv.count; i++) uv.setY(i, v0 + uv.getY(i) * (v1 - v0));
     return g;
   };
-  A.put(remapV(new THREE.CylinderGeometry(0.008, 0.011, 0.62, 5), 0.02, 0.60), mPlaceholder, [0, 0.31, 0], [0.04, 0, 0]);
-  A.put(remapV(new THREE.CylinderGeometry(0.010, 0.023, 0.25, 6), 0.66, 0.99), mPlaceholder, [0, 0.72, 0.025], [0.16, 0, 0]);
-  A.put(remapV(new THREE.BoxGeometry(0.024, 0.28, 0.006), 0.05, 0.45), mPlaceholder, [0.05, 0.38, 0.02], [0.2, 0, -0.68]);
-  A.put(remapV(new THREE.BoxGeometry(0.024, 0.24, 0.006), 0.05, 0.45), mPlaceholder, [-0.05, 0.46, -0.01], [-0.15, 0, 0.65]);
+  A.put(remapV(new THREE.CylinderGeometry(0.0055, 0.0085, 0.62, 5), 0.02, 0.60), mPlaceholder, [0, 0.31, 0], [0.05, 0, 0]);
+  const headPts = [
+    new THREE.Vector2(0.005, 0.0),
+    new THREE.Vector2(0.015, 0.05),
+    new THREE.Vector2(0.017, 0.12),
+    new THREE.Vector2(0.012, 0.19),
+    new THREE.Vector2(0.001, 0.24),
+  ];
+  A.put(remapV(new THREE.LatheGeometry(headPts, 7), 0.66, 0.99), mPlaceholder, [0, 0.60, 0.018], [0.18, 0, 0]);
+  A.put(remapV(new THREE.ConeGeometry(0.004, 0.09, 4), 0.85, 0.99), mPlaceholder, [0, 0.85, 0.06], [0.24, 0, 0]);
+  A.put(remapV(new THREE.BoxGeometry(0.016, 0.24, 0.004), 0.05, 0.45), mPlaceholder, [0.04, 0.38, 0.015], [0.2, 0, -0.68]);
+  A.put(remapV(new THREE.BoxGeometry(0.016, 0.20, 0.004), 0.05, 0.45), mPlaceholder, [-0.04, 0.46, -0.01], [-0.15, 0, 0.65]);
 
   const built = A.done(true);
   const geo = (built.children[0] as THREE.Mesh).geometry;
@@ -712,15 +735,16 @@ export function buildWheatField(opts: {
   for (let i = 0; i < opts.count; i++) {
     const x = opts.x0 + R() * (opts.x1 - opts.x0);
     const z = opts.z0 + R() * (opts.z1 - opts.z0);
-    const h = 0.86 + R() * 0.34;
+    const h = 0.84 + R() * 0.30;
     dummy.position.set(x, 0, z);
-    if (opts.broken) {
-      // Flattened trampled stubble in damaged neighbor field
-      dummy.rotation.set(0.85 + R() * 0.55, R() * Math.PI * 2, (R() - 0.5) * 0.5);
-      dummy.scale.set(0.95, h * 0.42, 0.95);
+    const hitLane = opts.clearLanes?.find((l) => x >= l.x0 && x <= l.x1 && z >= l.z0 && z <= l.z1);
+    if (opts.broken || hitLane) {
+      const sc = hitLane?.stompScale ?? 0.38;
+      dummy.rotation.set(0.92 + R() * 0.48, R() * Math.PI * 2, (R() - 0.5) * 0.5);
+      dummy.scale.set(0.9, h * sc, 0.9);
     } else {
       dummy.rotation.set((R() - 0.5) * 0.14, R() * Math.PI * 2, (R() - 0.5) * 0.14);
-      dummy.scale.set(1.0 + R() * 0.2, h, 1.0 + R() * 0.2);
+      dummy.scale.set(0.92 + R() * 0.18, h, 0.92 + R() * 0.18);
     }
     dummy.updateMatrix();
     im.setMatrixAt(i, dummy.matrix);
@@ -806,8 +830,8 @@ export function buildCloudCluster(x: number, y: number, z: number, scale = 1, se
       c.fillStyle = gr; c.fillRect(0, 0, W, H);
     }
   });
-  const matTop = new THREE.MeshBasicMaterial({ map: cTex, color: "#fff8f0", transparent: true, opacity: 0.92, toneMapped: false });
-  const matShade = new THREE.MeshBasicMaterial({ map: cTex, color: "#a5b5d4", transparent: true, opacity: 0.88, toneMapped: false });
+  const matTop = new THREE.MeshBasicMaterial({ map: cTex, color: "#fffaf2", transparent: true, opacity: 0.74, depthWrite: false, toneMapped: false });
+  const matShade = new THREE.MeshBasicMaterial({ map: cTex, color: "#b7c5dd", transparent: true, opacity: 0.52, depthWrite: false, toneMapped: false });
 
   for (const [cx, cy, cz, r, isTop] of [
     [-2.8, -0.1, 0.1, 1.45, false],

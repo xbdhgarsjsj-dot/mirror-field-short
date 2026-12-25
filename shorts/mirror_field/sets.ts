@@ -89,20 +89,24 @@ function buildFieldBunds(x0: number, x1: number, z0: number, z1: number, seed: n
   return g;
 }
 
-/** Horizon backdrop: rolling earthen hills & dense distant neem/forest tree line so sky never hits a flat void */
+/** Horizon backdrop: smooth rolling hills & dense distant neem/forest tree line so sky never hits a flat void */
 function buildVillageHorizon(g: THREE.Group, seed: number, withHuts = true) {
-  const mHill = paintedStone({ base: "#5e6e48", metres: 14, cracks: 8, seed });
-  const mFarHill = paintedStone({ base: "#6c7a62", metres: 18, cracks: 6, seed: seed + 3 });
-  const A = new Builder();
+  const mHill = paintedStone({ base: "#62734d", metres: 22, cracks: 2, seed });
+  const mFarHill = paintedStone({ base: "#748269", metres: 28, cracks: 1, seed: seed + 3 });
   for (let i = 0; i < 9; i++) {
-    const ang = -Math.PI * 0.92 + (i / 8) * Math.PI * 0.84;
-    const dist = 28 + (i % 3) * 7;
-    const x = Math.cos(ang) * dist * 1.15;
-    const z = Math.sin(ang) * dist - 4;
-    const h = 3.2 + (i % 4) * 1.1;
-    A.cyl(7.5 + (i % 3) * 2.2, h, i % 2 ? mHill : mFarHill, x, h * 0.35, z, [0, i * 0.4, 0], 12, 3.2);
+    const ang = -Math.PI * 0.94 + (i / 8) * Math.PI * 0.88;
+    const dist = 32 + (i % 3) * 8;
+    const x = Math.cos(ang) * dist * 1.18;
+    const z = Math.sin(ang) * dist - 5;
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
+      i % 2 ? mHill : mFarHill,
+    );
+    dome.position.set(x, -0.35, z);
+    dome.rotation.y = i * 0.4;
+    dome.scale.set(11.5 + (i % 3) * 3.0, 2.3 + (i % 4) * 0.65, 7.5 + (i % 2) * 2.0);
+    g.add(dome);
   }
-  g.add(A.done(false));
 
   // Perimeter trees along field edges & behind village
   const treeCoords: [number, number, number, number][] = [
@@ -247,7 +251,10 @@ export function buildAllMirrorSets(root: THREE.Group): MirrorSets {
   const gRaid = mk("forest_raids");
   gRaid.add(groundPatch(46, 46, "#5e432a", 21, true, [10, 10]));
   gRaid.add(buildFieldBunds(-5.6, 4.2, -5.0, 3.2, 22));
-  const wheatRaid = buildWheatField({ x0: -5.2, x1: 3.8, z0: -4.6, z1: 2.8, count: 950, seed: 23 });
+  const wheatRaid = buildWheatField({
+    x0: -5.2, x1: 3.8, z0: -4.6, z1: 2.8, count: 950, seed: 23,
+    clearLanes: [{ x0: -2.9, x1: 2.6, z0: -4.6, z1: 2.2, stompScale: 0.22 }],
+  });
   const wheatTrampled = buildWheatField({ x0: -4.6, x1: 3.2, z0: -2.2, z1: 2.4, count: 420, seed: 25, broken: true });
   gRaid.add(wheatRaid.mesh, wheatTrampled.mesh);
   wheatAnimators.push(wheatRaid, wheatTrampled);
@@ -258,7 +265,7 @@ export function buildAllMirrorSets(root: THREE.Group): MirrorSets {
 
   const scarecrow = buildScarecrow();
   scarecrow.group.position.set(-1.35, 0, -0.85);
-  scarecrow.group.rotation.y = 0.16;
+  scarecrow.group.rotation.y = Math.PI - 0.18;
   gRaid.add(scarecrow.group);
 
   // Dense dark forest border behind fence
@@ -293,7 +300,10 @@ export function buildAllMirrorSets(root: THREE.Group): MirrorSets {
   const gDusk = mk("dusk_storm");
   gDusk.add(groundPatch(46, 46, "#6b492c", 41, false, [10, 10]));
   gDusk.add(buildFieldBunds(-5.6, 3.8, -8.8, 2.2, 42));
-  const wheatDusk = buildWheatField({ x0: -5.3, x1: 3.5, z0: -8.5, z1: 1.8, count: 1650, seed: 43 });
+  const wheatDusk = buildWheatField({
+    x0: -5.3, x1: 3.5, z0: -8.5, z1: 1.8, count: 1650, seed: 43,
+    clearLanes: [{ x0: -1.65, x1: 1.55, z0: -1.85, z1: 1.85, stompScale: 0.22 }],
+  });
   gDusk.add(wheatDusk.mesh);
   wheatAnimators.push(wheatDusk);
 
@@ -343,7 +353,10 @@ export function buildAllMirrorSets(root: THREE.Group): MirrorSets {
   const gMid = mk("midnight_climax");
   gMid.add(groundPatch(46, 46, "#563b24", 61, false, [10, 10]));
   gMid.add(buildFieldBunds(-5.6, 3.8, -8.8, 2.2, 62));
-  const wheatMid = buildWheatField({ x0: -5.3, x1: 3.5, z0: -8.5, z1: 1.8, count: 1650, seed: 63 });
+  const wheatMid = buildWheatField({
+    x0: -5.3, x1: 3.5, z0: -8.5, z1: 1.8, count: 1650, seed: 63,
+    clearLanes: [{ x0: -2.9, x1: 2.8, z0: -7.5, z1: 1.85, stompScale: 0.28 }],
+  });
   gMid.add(wheatMid.mesh);
   wheatAnimators.push(wheatMid);
 

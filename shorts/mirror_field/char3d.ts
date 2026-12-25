@@ -63,7 +63,7 @@ export interface CharStyle3D {
 export const RIG3D = {
   spineLen: 0.56,
   shoulderY: 0.48,
-  shoulderX: 0.19,
+  shoulderX: 0.215,
   upperArm: 0.30,
   forearm: 0.27,
   hipY: 0.03,
@@ -115,9 +115,9 @@ export function solvePose3D(pose: CharPose3D, scale = 1): SolvedJoints3D {
   const hipR = hipBase.clone().addScaledVector(right, RIG3D.hipX * S);
   const hipL = hipBase.clone().addScaledVector(right, -RIG3D.hipX * S);
 
-  const down = new THREE.Vector3(0, -0.35, 0);
-  const ePoleR = pose.elbowPoleR ? v3(pose.elbowPoleR) : front.clone().multiplyScalar(-0.7).addScaledVector(right, 0.65).add(down);
-  const ePoleL = pose.elbowPoleL ? v3(pose.elbowPoleL) : front.clone().multiplyScalar(-0.7).addScaledVector(right, -0.65).add(down);
+  const down = new THREE.Vector3(0, -0.32, 0);
+  const ePoleR = pose.elbowPoleR ? v3(pose.elbowPoleR) : front.clone().multiplyScalar(-0.28).addScaledVector(right, 0.96).add(down);
+  const ePoleL = pose.elbowPoleL ? v3(pose.elbowPoleL) : front.clone().multiplyScalar(-0.28).addScaledVector(right, -0.96).add(down);
   const kPoleR = pose.kneePoleR ? v3(pose.kneePoleR) : front.clone().addScaledVector(right, 0.25);
   const kPoleL = pose.kneePoleL ? v3(pose.kneePoleL) : front.clone().addScaledVector(right, -0.25);
 
@@ -201,7 +201,7 @@ function kurtaTorsoGeo(scale: number, seed: number): THREE.BufferGeometry {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
       const ang = Math.atan2(x, z);
       const pleat = y < 0.18 * scale ? 1 + 0.035 * Math.sin(ang * 9 + seed) : 1;
-      p.setXYZ(i, x * 1.12 * pleat, y, z * 0.78 * pleat);
+      p.setXYZ(i, x * 1.03 * pleat, y, z * 0.74 * pleat);
     }
     g.computeVertexNormals();
     return g;
@@ -220,7 +220,7 @@ function vestTorsoGeo(scale: number): THREE.BufferGeometry {
     const g = new THREE.LatheGeometry(pts, 26, 0.36, Math.PI * 2 - 0.72);
     const p = g.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < p.count; i++) {
-      p.setXYZ(i, p.getX(i) * 1.13, p.getY(i), p.getZ(i) * 0.80);
+      p.setXYZ(i, p.getX(i) * 1.04, p.getY(i), p.getZ(i) * 0.76);
     }
     g.computeVertexNormals();
     return g;

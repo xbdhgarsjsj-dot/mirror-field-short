@@ -88,8 +88,8 @@ export function camLocal(F: number): CamLocal {
     case "S01_hook":
       // f0 already moving! Push in on farmer + mirror #0 -> macro mirror glint before f40 -> orbit pull-out across wheat
       return seg(f, [
-        { f: 0, pos: [-0.05, 1.32, 1.65], target: [-0.62, 1.36, -0.40], fov: 86, roll: 0 },
-        { f: 34, pos: [-0.36, 1.24, 0.85], target: [-0.72, 1.22, -0.48], fov: 80, roll: -2 },
+        { f: 0, pos: [-0.08, 1.36, 1.65], target: [-0.62, 1.34, -0.60], fov: 86, roll: 0 },
+        { f: 34, pos: [-0.36, 1.24, 0.85], target: [-0.72, 1.22, -0.58], fov: 80, roll: -2 },
         { f: 60, pos: [-0.55, 1.18, 0.45], target: [-0.84, 1.12, -0.54], fov: 82, roll: 2 },
         { f: 82, pos: [0.35, 1.56, 2.25], target: [-0.35, 1.25, -1.60], fov: 88, roll: 0 },
       ]);
@@ -112,18 +112,18 @@ export function camLocal(F: number): CamLocal {
     case "S04_tie":
       // Cut cleanly across to farmer MCU -> tight macro of hands tying tilted mirror stake
       return seg(f, [
-        { f: 206, pos: [-0.15, 1.40, 1.15], target: [-0.52, 1.46, -0.36], fov: 82, roll: 0 },
-        { f: 245, pos: [-0.30, 1.18, 0.72], target: [-0.76, 1.16, -0.50], fov: 78, roll: -2 },
-        { f: 285, pos: [-0.72, 1.12, 0.56], target: [-0.84, 1.10, -0.54], fov: 76, roll: 2 },
+        { f: 206, pos: [-0.15, 1.40, 1.15], target: [-0.55, 1.38, -0.62], fov: 82, roll: 0 },
+        { f: 245, pos: [-0.28, 1.22, 0.72], target: [-0.74, 1.18, -0.58], fov: 78, roll: -2 },
+        { f: 285, pos: [-0.68, 1.14, 0.54], target: [-0.84, 1.10, -0.54], fov: 76, roll: 2 },
         { f: 315, pos: [0.05, 1.25, 1.25], target: [-0.75, 1.24, -0.50], fov: 84, roll: 0 },
       ]);
 
     case "S05_boars":
-      // Moonlit forest_raids: low charging boar herd through broken barbed fence
+      // Moonlit forest_raids: clear view over trampled raid lane showing charging wild boar herd
       return seg(f, [
-        { f: 316, pos: [1.40, 0.78, 1.35], target: [-0.45, 0.58, -3.40], fov: 92, roll: -2 },
-        { f: 380, pos: [0.45, 0.72, 0.65], target: [-0.45, 0.54, -2.50], fov: 88, roll: 2 },
-        { f: 438, pos: [-0.35, 0.85, 0.95], target: [-0.35, 0.58, -1.80], fov: 86, roll: 0 },
+        { f: 316, pos: [1.55, 1.38, 1.45], target: [-0.35, 0.48, -2.90], fov: 90, roll: -2 },
+        { f: 380, pos: [0.65, 1.28, 0.85], target: [-0.35, 0.46, -2.20], fov: 86, roll: 2 },
+        { f: 438, pos: [-0.25, 1.22, 1.10], target: [-0.25, 0.48, -1.75], fov: 86, roll: 0 },
       ]);
 
     case "S06_birds":
@@ -144,11 +144,11 @@ export function camLocal(F: number): CamLocal {
       ]);
 
     case "S08_storm": {
-      // Storm wind slams 2 mirrors down (impact shake at f708..f718!) -> whip to clapping laughing villagers
+      // Storm wind slams 2 mirrors down clearly visible in cleared pocket (f708..f728!) -> whip to laughing villagers
       const shake = (f >= 708 && f <= 718) ? Math.sin(f * 2.9) * 0.08 * (1 - (f - 708) / 10) : 0;
       const base = seg(f, [
-        { f: 669, pos: [-1.75, 1.22, 1.55], target: [-0.15, 0.95, -0.70], fov: 90, roll: 4 },
-        { f: 708, pos: [-0.95, 0.92, 1.05], target: [0.05, 0.62, -0.70], fov: 88, roll: -4 },
+        { f: 669, pos: [-1.45, 1.28, 1.45], target: [-0.05, 0.68, -0.72], fov: 88, roll: 4 },
+        { f: 712, pos: [0.25, 1.18, 0.95], target: [-0.08, 0.34, -0.72], fov: 84, roll: -3 },
         { f: 732, pos: [1.45, 1.22, 1.95], target: [2.80, 1.34, -0.35], fov: 86, roll: 0 },
         { f: 789, pos: [2.05, 1.28, 1.35], target: [2.80, 1.38, -0.35], fov: 82, roll: 2 },
       ]);
@@ -172,8 +172,8 @@ export function camLocal(F: number): CamLocal {
         { f: 985, pos: [-0.85, 1.75, 2.65], target: [-1.65, 2.05, 1.35], fov: 82, roll: 2 },
         { f: 1045, pos: [-2.85, 1.45, 2.55], target: [0.35, 1.05, -2.40], fov: 96, roll: -2 },
         { f: 1095, pos: [2.25, 1.38, 1.95], target: [-1.05, 1.25, -1.60], fov: 92, roll: 2 },
-        { f: 1125, pos: [0.65, 0.72, 0.45], target: [-0.35, 0.56, -2.20], fov: 86, roll: -3 },
-        { f: 1188, pos: [1.65, 1.10, 1.35], target: [-0.45, 0.68, -4.40], fov: 92, roll: 0 },
+        { f: 1125, pos: [0.85, 1.28, 0.55], target: [-0.35, 0.50, -3.40], fov: 88, roll: -3 },
+        { f: 1188, pos: [1.65, 1.38, 1.20], target: [-0.45, 0.58, -5.20], fov: 92, roll: 0 },
       ]);
 
     case "S11_payoff":

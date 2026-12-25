@@ -49,6 +49,13 @@ function stanceFeet(hx: number, hz: number, turn: number, spread = 0.14): {
   };
 }
 
+/** Character-local [right (+), worldY, forward (+)] converted to set/world [x, y, z] matching char3d basis */
+function charLocal(hx: number, hz: number, turn: number, rOff: number, y: number, fOff: number): [number, number, number] {
+  const rx = -Math.cos(turn), rz = Math.sin(turn);
+  const fx = Math.sin(turn), fz = Math.cos(turn);
+  return [hx + rx * rOff + fx * fOff, y, hz + rz * rOff + fz * fOff];
+}
+
 /** Neighbor's 2-step planted walk from charpai edge [3.65, -0.45] -> [2.75, -0.25] across f120..f148 */
 function padosiWalk(f: number) {
   const f0 = 120, stepF = 14;
@@ -83,22 +90,22 @@ export function kisaanPoseLocal(F: number): CharPose3D {
 
   // S01 Hook (f0..82) & S04 Silent Tying (f206..315) at mirror #0 (-0.85, -0.55)
   if (sh.id === "S01_hook" || sh.id === "S03_mock" || sh.id === "S04_tie" || sh.id === "S02_laugh") {
-    const hx = -0.48, hz = -0.36, turn = -0.48;
+    const hx = -0.46, hz = -0.76, turn = -0.76;
     const feet = stanceFeet(hx, hz, turn, 0.13);
     const work = Math.sin(f * 0.22);
     const tieReach = sh.id === "S01_hook" || sh.id === "S04_tie";
-    // Stake at [-0.85, -0.55] r=0.042 + hand r=0.044 => contact center distance 0.088 m
-    const stakeTouch: [number, number, number] = [-0.773, 1.05 + 0.015 * work, -0.509];
+    // Stake at [-0.85, -0.55] r=0.042 + hand r=0.044 => contact center distance 0.088 m toward farmer shoulder
+    const stakeTouch: [number, number, number] = [-0.802, 1.05 + 0.015 * work, -0.624];
     const mood: ExprMood = f < 45 ? "focus" : f < 206 ? "smirk" : f < 275 ? "focus" : "determined";
     return {
       hips: [hx, 0.87, hz],
       turn,
-      lean: [0.06, -0.05],
-      headYaw: tieReach ? -0.18 : 0.25,
+      lean: [0.05, -0.04],
+      headYaw: tieReach ? -0.10 : 0.35,
       headPitch: tieReach ? 0.12 : 0.0,
       ...feet,
       handR: stakeTouch,
-      handL: tieReach ? [-0.74, 0.96 - 0.015 * work, -0.44] : [-0.42, 0.86, -0.16],
+      handL: tieReach ? [-0.62, 1.00 - 0.015 * work, -0.46] : charLocal(hx, hz, turn, -0.26, 0.88, 0.16),
       face: { mood, blink: blk, look: [-0.25, 0] },
     };
   }
@@ -109,7 +116,7 @@ export function kisaanPoseLocal(F: number): CharPose3D {
     const feet = stanceFeet(hx, hz, turn, 0.13);
     const reachUp = ramp(f, 822, 858);
     // Pole at [-2.35, 1.35] radius 0.052 + hand r=0.044 => contact center distance 0.098 m
-    const handR = mix3([-1.72, 0.88, 1.72], [-2.264, 1.68, 1.397], reachUp);
+    const handR = mix3(charLocal(hx, hz, turn, 0.25, 0.90, 0.18), [-2.264, 1.68, 1.397], reachUp);
     return {
       hips: [hx, 0.87, hz],
       turn,
@@ -118,7 +125,7 @@ export function kisaanPoseLocal(F: number): CharPose3D {
       headPitch: -0.18 * reachUp,
       ...feet,
       handR,
-      handL: [-1.72, 0.88, 1.44],
+      handL: charLocal(hx, hz, turn, -0.26, 0.90, 0.16),
       face: { mood: f < 825 ? "smirk" : "determined", blink: blk },
     };
   }
@@ -133,7 +140,7 @@ export function kisaanPoseLocal(F: number): CharPose3D {
     headYaw: 0.28,
     ...feet,
     handR: [1.126, 1.05, -1.605],
-    handL: [1.56, 0.88, -1.24],
+    handL: charLocal(hx, hz, turn, -0.26, 0.90, 0.16),
     face: { mood: "proud", blink: blk, look: [0.1, 0] },
   };
 }
@@ -149,6 +156,7 @@ export function padosiPoseLocal(F: number): CharPose3D {
     const w = padosiWalk(f);
     const turn = mix(-0.85, -0.32, ramp(f, 120, 152));
     const gesture = ramp(f, 152, 166) * (1 - ramp(f, 198, 205));
+    const sw = Math.sin(f * 0.45) * (1 - ramp(f, 148, 156));
     return {
       hips: w.hips,
       turn,
@@ -156,8 +164,8 @@ export function padosiPoseLocal(F: number): CharPose3D {
       headYaw: -0.15,
       footR: { p: w.footR, heading: turn - 0.1 },
       footL: { p: w.footL, heading: turn + 0.1 },
-      handR: [w.hips[0] + 0.18 + 0.10 * gesture, 0.86 + 0.36 * gesture, w.hips[2] + 0.22 * gesture],
-      handL: [w.hips[0] - 0.22 - 0.08 * gesture, 0.88 + 0.16 * gesture, w.hips[2] + 0.14],
+      handR: charLocal(w.hips[0], w.hips[2], turn, 0.25 + 0.06 * gesture, 0.90 + 0.28 * gesture, 0.16 + 0.16 * gesture - 0.10 * sw),
+      handL: charLocal(w.hips[0], w.hips[2], turn, -0.25 - 0.04 * gesture, 0.89 + 0.14 * gesture, 0.14 + 0.10 * sw),
       face: { mood: f < 145 ? "laugh" : "taunt", blink: blk, mouthOpen: f >= 152 ? qOpen : 0.4 },
     };
   }
@@ -165,15 +173,15 @@ export function padosiPoseLocal(F: number): CharPose3D {
   if (sh.id === "S07_taunt" || sh.id === "S08_storm") {
     const hx = 2.75, hz = -0.25, turn = -0.38;
     const feet = stanceFeet(hx, hz, turn, 0.13);
-    const sway = Math.sin(f * 0.18) * 0.05;
+    const sway = Math.sin(f * 0.18) * 0.06;
     return {
       hips: [hx, 0.85, hz],
       turn,
       lean: [0.05, 0.06],
       headYaw: -0.12,
       ...feet,
-      handR: [hx + 0.22, 1.18 + sway, hz + 0.24],
-      handL: [hx - 0.20, 0.88, hz + 0.12],
+      handR: charLocal(hx, hz, turn, 0.27, 1.18 + sway, 0.28),
+      handL: charLocal(hx, hz, turn, -0.26, 0.90, 0.16),
       face: { mood: "taunt", blink: blk, mouthOpen: qOpen },
     };
   }
@@ -186,8 +194,8 @@ export function padosiPoseLocal(F: number): CharPose3D {
     turn,
     lean: [-0.04, 0],
     ...feet,
-    handR: [hx + 0.24, 1.18, hz + 0.14],
-    handL: [hx - 0.24, 1.16, hz + 0.14],
+    handR: charLocal(hx, hz, turn, 0.28, 1.18, 0.22),
+    handL: charLocal(hx, hz, turn, -0.28, 1.16, 0.22),
     face: { mood: "shock", blink: blk },
   };
 }
@@ -206,8 +214,8 @@ export function villagerAPoseLocal(F: number): CharPose3D {
       hips: [hx, 0.84, hz],
       turn,
       ...feet,
-      handR: [hx + 0.20, 1.24, hz + 0.12],
-      handL: [hx - 0.18, 0.86, hz + 0.10],
+      handR: charLocal(hx, hz, turn, 0.27, 1.24, 0.22),
+      handL: charLocal(hx, hz, turn, -0.26, 0.90, 0.16),
       face: { mood: "shock", blink: blk },
     };
   }
@@ -220,8 +228,8 @@ export function villagerAPoseLocal(F: number): CharPose3D {
     turn,
     lean: [0.05 * Math.sin(f * 0.2), 0],
     ...feet,
-    handR: [hx + 0.12 - 0.09 * clap, 1.06 + 0.08 * clap, hz + 0.22],
-    handL: [hx - 0.14 + 0.09 * clap, 1.06 + 0.08 * clap, hz + 0.22],
+    handR: charLocal(hx, hz, turn, 0.24 - 0.16 * clap, 1.06 + 0.08 * clap, 0.28),
+    handL: charLocal(hx, hz, turn, -0.24 + 0.16 * clap, 1.06 + 0.08 * clap, 0.28),
     face: { mood: "laugh", blink: blk, mouthOpen: Math.max(qOpen, 0.65) },
   };
 }
@@ -239,8 +247,8 @@ export function villagerBPoseLocal(F: number): CharPose3D {
     turn,
     lean: [-0.04 * Math.sin((f - 3) * 0.22), 0],
     ...feet,
-    handR: [hx + 0.12 - 0.09 * clap, 1.12 + 0.08 * clap, hz + 0.22],
-    handL: [hx - 0.14 + 0.09 * clap, 1.12 + 0.08 * clap, hz + 0.22],
+    handR: charLocal(hx, hz, turn, 0.24 - 0.16 * clap, 1.12 + 0.08 * clap, 0.28),
+    handL: charLocal(hx, hz, turn, -0.24 + 0.16 * clap, 1.12 + 0.08 * clap, 0.28),
     face: { mood: "laugh", blink: blk, mouthOpen: 0.72 },
   };
 }
