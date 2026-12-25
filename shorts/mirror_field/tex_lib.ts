@@ -3,9 +3,12 @@
 // gets genuine micro-texture and relief — zero flat boxes or plain untextured fills.
 import * as THREE from "three";
 
-const rnd = (s: number) => () => {
-  s = (s * 16807) % 2147483647;
-  return (s - 1) / 2147483646;
+const rnd = (s: number) => {
+  let st = (Math.abs(Math.floor(s)) % 2147483646) || 1;
+  return () => {
+    st = (st * 16807) % 2147483647;
+    return (st - 1) / 2147483646;
+  };
 };
 
 const texCache = new Map<string, THREE.CanvasTexture>();

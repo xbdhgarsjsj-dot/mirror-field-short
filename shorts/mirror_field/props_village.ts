@@ -9,9 +9,12 @@ import {
   hammeredMetalPair, mudPlasterPair, plowedSoilPair, thatchPair,
 } from "./tex_lib";
 
-const rnd = (s: number) => () => {
-  s = (s * 16807) % 2147483647;
-  return (s - 1) / 2147483646;
+const rnd = (s: number) => {
+  let st = (Math.abs(Math.floor(s)) % 2147483646) || 1;
+  return () => {
+    st = (st * 16807) % 2147483647;
+    return (st - 1) / 2147483646;
+  };
 };
 
 const matCache = new Map<string, THREE.Material>();
@@ -791,11 +794,13 @@ export function buildVillageTree(h = 5.2, seed = 7): THREE.Group {
 /** Multi-layered 3D cumulus / storm clouds for realistic sky depth (never flat circles!) */
 export function buildCloudCluster(x: number, y: number, z: number, scale = 1, seed = 1): { group: THREE.Group; matTop: THREE.MeshBasicMaterial; matShade: THREE.MeshBasicMaterial } {
   const g = new THREE.Group();
-  const R = rnd(seed * 47);
-  const cTex = cachedTex("cloud_wisps", 256, 256, (c, W, H) => {
+  const safeSeed = Math.abs(Math.floor(seed)) || 1;
+  const R = rnd(safeSeed * 47);
+  const cTex = cachedTex(`cloud_wisps_${safeSeed}`, 256, 256, (c, W, H) => {
     c.fillStyle = "#ffffff"; c.fillRect(0, 0, W, H);
     for (let i = 0; i < 40; i++) {
-      const gr = c.createRadialGradient(R() * W, R() * H, 4, R() * W, R() * H, 36 + R() * 48);
+      const r1 = Math.max(4.5, 36 + R() * 48);
+      const gr = c.createRadialGradient(R() * W, R() * H, 4, R() * W, R() * H, r1);
       gr.addColorStop(0, "rgba(225,232,245,0.45)");
       gr.addColorStop(1, "rgba(255,255,255,0)");
       c.fillStyle = gr; c.fillRect(0, 0, W, H);

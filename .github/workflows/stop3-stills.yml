@@ -1,4 +1,4 @@
-name: Stop 3 Set Stills (7 Parallel Shards) + Checks + CIELAB Audit
+name: Stop 3 Set Stills (20 Parallel Shards) + Checks + CIELAB Audit
 
 on:
   workflow_dispatch:
@@ -26,13 +26,12 @@ jobs:
           path: qa_checks/
 
   stills-shard:
-    needs: checks
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      max-parallel: 7
+      max-parallel: 20
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,7 +42,7 @@ jobs:
           npm install --legacy-peer-deps
           npm run fetch-assets
           mkdir -p public/fonts
-          curl -fsSL "https://github.com/google/fonts/raw/main/ofl/montserrat/Montserrat%5Bwght%5D.ttf" -o public/fonts/Montserrat-ExtraBold.ttf || true
+          curl -fsSL --retry 3 "https://github.com/google/fonts/raw/main/ofl/montserrat/Montserrat%5Bwght%5D.ttf" -o public/fonts/Montserrat-ExtraBold.ttf || true
       - name: Bundle & render Stop 3 stills shard ${{ matrix.shard }}
         run: |
           mkdir -p qa_shard
@@ -52,39 +51,44 @@ jobs:
           import subprocess, time
 
           shard = int("${{ matrix.shard }}")
-          stills = [
-              ("01_noon_hook_f0", 0, True),
-              ("02_noon_mirror_macro", 45, False),
-              ("03_village_laugh", 95, False),
-              ("04_neighbor_charpai", 132, True),
-              ("05_neighbor_taunt", 178, False),
-              ("06_farmer_tying", 252, True),
-              ("07_night_boars", 370, True),
-              ("08_dawn_birds_scarecrow", 525, True),
-              ("09_dusk_taunt", 635, False),
-              ("10_storm_shatter", 715, True),
-              ("11_bulb_hang", 868, False),
-              ("12_midnight_eyes", 1045, True),
-              ("13_midnight_boars_flee", 1145, False),
-              ("14_morning_payoff", 1236, True),
+          # 8 hero 1080p stills on shards 0..7 (1 each); 14 fast 540p stills spread over shards 8..19
+          tasks = [
+              ("01_noon_hook_f0", 0, "1080", "1.0"),
+              ("04_neighbor_charpai", 132, "1080", "1.0"),
+              ("06_farmer_tying", 252, "1080", "1.0"),
+              ("07_night_boars", 370, "1080", "1.0"),
+              ("08_dawn_birds_scarecrow", 525, "1080", "1.0"),
+              ("10_storm_shatter", 715, "1080", "1.0"),
+              ("12_midnight_eyes", 1045, "1080", "1.0"),
+              ("14_morning_payoff", 1236, "1080", "1.0"),
+              ("01_noon_hook_f0", 0, "540", "0.5"),
+              ("02_noon_mirror_macro", 45, "540", "0.5"),
+              ("03_village_laugh", 95, "540", "0.5"),
+              ("04_neighbor_charpai", 132, "540", "0.5"),
+              ("05_neighbor_taunt", 178, "540", "0.5"),
+              ("06_farmer_tying", 252, "540", "0.5"),
+              ("07_night_boars", 370, "540", "0.5"),
+              ("08_dawn_birds_scarecrow", 525, "540", "0.5"),
+              ("09_dusk_taunt", 635, "540", "0.5"),
+              ("10_storm_shatter", 715, "540", "0.5"),
+              ("11_bulb_hang", 868, "540", "0.5"),
+              ("12_midnight_eyes", 1045, "540", "0.5"),
+              ("13_midnight_boars_flee", 1145, "540", "0.5"),
+              ("14_morning_payoff", 1236, "540", "0.5"),
           ]
-          mine = [s for i, s in enumerate(stills) if i % 7 == shard]
-          for name, fr, hero in mine:
+          if shard < 8:
+              mine = [tasks[shard]]
+          else:
+              s540 = tasks[8:]
+              mine = [t for idx, t in enumerate(s540) if idx % 12 == (shard - 8)]
+          for name, fr, tag, scale in mine:
               t0 = time.time()
-              out540 = f"qa_shard/{name}_540.png"
+              outp = f"qa_shard/{name}_{tag}.png"
               subprocess.run([
-                  "npx", "remotion", "still", "/tmp/bundle_mf", "MirrorField", out540,
-                  f"--frame={fr}", "--scale=0.5", "--gl=swangle", "--timeout=180000", "--log=error"
+                  "npx", "remotion", "still", "/tmp/bundle_mf", "MirrorField", outp,
+                  f"--frame={fr}", f"--scale={scale}", "--gl=swangle", "--timeout=180000", "--log=error"
               ], check=True)
-              print(f"[shard {shard}] {name} 540 done in {time.time()-t0:.1f}s", flush=True)
-              if hero:
-                  t1 = time.time()
-                  out1080 = f"qa_shard/{name}_1080.png"
-                  subprocess.run([
-                      "npx", "remotion", "still", "/tmp/bundle_mf", "MirrorField", out1080,
-                      f"--frame={fr}", "--scale=1.0", "--gl=swangle", "--timeout=180000", "--log=error"
-                  ], check=True)
-                  print(f"[shard {shard}] {name} 1080 done in {time.time()-t1:.1f}s", flush=True)
+              print(f"[shard {shard}] {name} {tag} done in {time.time()-t0:.1f}s", flush=True)
           PY
       - uses: actions/upload-artifact@v4
         with:

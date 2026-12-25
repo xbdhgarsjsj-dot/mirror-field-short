@@ -198,7 +198,7 @@ export function buildAllMirrorSets(root: THREE.Group): MirrorSets {
       [-2, 18, -42, 1.65, 0.12],
       [16, 14, -36, 1.25, 0.22],
     ] as const) {
-      const cl = buildCloudCluster(cx, cy, cz, sc, seed + Math.round(cx));
+      const cl = buildCloudCluster(cx, cy, cz, sc, Math.abs(seed + Math.round(cx)) + 17);
       cl.matTop.color.set(topCol);
       cl.matShade.color.set(shadeCol);
       g.add(cl.group);
