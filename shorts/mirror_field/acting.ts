@@ -49,16 +49,15 @@ function stanceFeet(hx: number, hz: number, turn: number, spread = 0.14): {
   };
 }
 
-/** Neighbor's 3-step planted walk from charpai edge [3.65, -0.45] -> [2.75, -0.25] across f120..f152 */
+/** Neighbor's 2-step planted walk from charpai edge [3.65, -0.45] -> [2.75, -0.25] across f120..f148 */
 function padosiWalk(f: number) {
-  const f0 = 120, stepF = 10.6;
-  const tau = clamp(f - f0, 0, 3 * stepF);
-  const k = Math.min(2, Math.floor(tau / stepF));
-  const q = clamp(tau / stepF - k);
+  const f0 = 120, stepF = 14;
+  const tau = clamp(f - f0, 0, 2 * stepF);
+  const k = f < f0 + stepF ? 0 : f < f0 + 2 * stepF ? 1 : 2;
+  const q = k < 2 ? clamp((tau - k * stepF) / stepF) : 1;
   const s = sm(q);
   const R0: [number, number, number] = [3.62, ANKLE_Y, -0.58];
-  const R1: [number, number, number] = [3.08, ANKLE_Y, -0.40];
-  const R2: [number, number, number] = [2.72, ANKLE_Y, -0.34];
+  const R1: [number, number, number] = [2.72, ANKLE_Y, -0.34];
   const L0: [number, number, number] = [3.68, ANKLE_Y, -0.32];
   const L1: [number, number, number] = [2.78, ANKLE_Y, -0.14];
 
@@ -67,12 +66,12 @@ function padosiWalk(f: number) {
     p[1] = ANKLE_Y + 0.22 * Math.sin(Math.PI * Math.pow(clamp(t), 0.72));
     return p;
   };
-  const footR = k === 0 ? swing(R0, R1, q) : k === 1 ? R1 : swing(R1, R2, q);
-  const footL = k === 1 ? swing(L0, L1, q) : (k === 0 ? L0 : L1);
+  const footR = k === 0 ? swing(R0, R1, q) : R1;
+  const footL = k === 0 ? L0 : k === 1 ? swing(L0, L1, q) : L1;
 
-  const hx = mix(3.65, 2.75, ramp(f, f0, 152));
-  const hz = mix(-0.45, -0.25, ramp(f, f0, 152));
-  const bob = 0.03 * Math.abs(Math.sin(Math.PI * tau / stepF)) * (1 - ramp(f, 146, 152));
+  const hx = mix(3.65, 2.75, ramp(f, f0, f0 + 2 * stepF));
+  const hz = mix(-0.45, -0.25, ramp(f, f0, f0 + 2 * stepF));
+  const bob = 0.03 * Math.abs(Math.sin(Math.PI * tau / stepF)) * (1 - ramp(f, f0 + 2 * stepF - 6, f0 + 2 * stepF));
   return { hips: [hx, 0.85 - bob, hz] as [number, number, number], footR, footL, s };
 }
 
