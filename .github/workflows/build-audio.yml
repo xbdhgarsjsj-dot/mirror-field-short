@@ -1,0 +1,39 @@
+name: Build Studio Audio Mix (1.70x Louder Hindi VO + Folk BGM + SFX)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  mix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ffmpeg + Python audio libs
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          python3 -m pip install --quiet numpy scipy soundfile
+      - name: Clone audio-file repo (CC0 Meta-open-sound + sfx-kit)
+        run: |
+          git clone --depth 1 https://github.com/rajneeshchaurasiya111-jpg/audio-file.git /tmp/audio-file
+      - name: Prep 1.70x voice_hi.wav + build folk BGM + mix SFX + two-pass loudnorm
+        run: |
+          mkdir -p audio_out
+          python3 audio/voice_prep.py audio_in/voice_hi_raw.mp3 \
+            --out audio_out/voice_hi.wav \
+            --lang hi \
+            --speed 1.70 \
+            --cut 0.22 \
+            --hold 0.16 \
+            --hold-long 0.30 \
+            --fps 30.0 \
+            --no-words
+          python3 scripts/build_mirror_audio.py
+          ls -lh audio_mix/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mirror-field-audio-mix
+          path: |
+            audio_mix/mix_hi.wav
+            audio_mix/cues.json
+            audio_mix/CREDITS_SFX.md
+            audio_mix/bed_folk.wav

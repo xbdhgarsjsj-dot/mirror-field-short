@@ -1,0 +1,239 @@
+name: Render Full 1080p Parallel Short (20 Shards) + Mux + Gate 4 QC
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'cost_test (10 frames @ 0.5x & 1.0x) or full (1267 frames @ 1080x1920)'
+        required: true
+        default: 'full'
+        type: choice
+        options:
+          - cost_test
+          - full
+      audio_run_id:
+        description: 'GitHub Actions run ID containing mirror-field-audio-mix artifact'
+        required: true
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  cost-test:
+    if: github.event.inputs.mode == 'cost_test'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --legacy-peer-deps
+          npm run fetch-assets
+          mkdir -p public/fonts
+          curl -fsSL "https://github.com/google/fonts/raw/main/ofl/montserrat/Montserrat%5Bwght%5D.ttf" -o public/fonts/Montserrat-ExtraBold.ttf
+      - name: Measure 10-frame render cost at 0.5x and 1.0x
+        shell: bash -eo pipefail {0}
+        run: |
+          npx remotion bundle shorts/mirror_field/index.ts --out-dir /tmp/bundle_mf --log=error
+          T0=$(date +%s)
+          npx remotion render /tmp/bundle_mf MirrorField /tmp/test_half.mp4 \
+            --frames=0-9 --scale=0.5 --gl=swangle --concurrency=1 --timeout=120000 --muted --log=error
+          T1=$(date +%s)
+          npx remotion render /tmp/bundle_mf MirrorField /tmp/test_full.mp4 \
+            --frames=0-9 --scale=1.0 --gl=swangle --concurrency=1 --timeout=120000 --muted --log=error
+          T2=$(date +%s)
+          echo "HALF (10f @ 540x960): $((T1 - T0))s"
+          echo "FULL (10f @ 1080x1920): $((T2 - T1))s"
+          echo "EST 1267f across 20 shards (~64f/shard): ~$(((T2 - T1) * 7 / 60 + 2)) min/shard"
+
+  render-shard:
+    if: github.event.inputs.mode == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install deps, ffmpeg, Poly Haven assets & Montserrat font
+        shell: bash -eo pipefail {0}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          npm install --legacy-peer-deps
+          npm run fetch-assets
+          mkdir -p public/fonts
+          curl -fsSL "https://github.com/google/fonts/raw/main/ofl/montserrat/Montserrat%5Bwght%5D.ttf" -o public/fonts/Montserrat-ExtraBold.ttf
+      - name: Render shard ${{ matrix.shard }} (captioned + NoCaptions, 5-frame overlap trim)
+        shell: bash -eo pipefail {0}
+        run: |
+          SHARD=${{ matrix.shard }}
+          TOTAL=1267
+          CHUNK=64
+          START_CORE=$((SHARD * CHUNK))
+          if [ "$START_CORE" -ge "$TOTAL" ]; then
+            echo "Shard $SHARD empty, skipping"
+            exit 0
+          fi
+          if [ "$SHARD" -eq 19 ]; then
+            END=$((TOTAL - 1))
+          else
+            END=$(((SHARD + 1) * CHUNK - 1))
+          fi
+          if [ "$END" -ge "$TOTAL" ]; then
+            END=$((TOTAL - 1))
+          fi
+          if [ "$SHARD" -gt 0 ]; then
+            RSTART=$((START_CORE - 5))
+            DROP=5
+          else
+            RSTART=0
+            DROP=0
+          fi
+          EXPECTED=$((END - START_CORE + 1))
+          PAD=$(printf "%02d" "$SHARD")
+          echo "Shard $PAD: render [$RSTART..$END], drop=$DROP, keep=[$START_CORE..$END] ($EXPECTED frames)"
+
+          mkdir -p shard_out
+          npx remotion bundle shorts/mirror_field/index.ts --out-dir /tmp/bundle_mf --log=error
+
+          npx remotion render /tmp/bundle_mf MirrorField /tmp/raw_cap_${PAD}.mp4 \
+            --frames=${RSTART}-${END} --scale=1.0 --codec=h264 --crf=16 --pixel-format=yuv420p \
+            --gl=swangle --concurrency=1 --timeout=120000 --muted --log=error
+
+          npx remotion render /tmp/bundle_mf MirrorFieldNoCaptions /tmp/raw_nocap_${PAD}.mp4 \
+            --frames=${RSTART}-${END} --scale=1.0 --codec=h264 --crf=16 --pixel-format=yuv420p \
+            --gl=swangle --concurrency=1 --timeout=120000 --muted --log=error
+
+          if [ "$DROP" -gt 0 ]; then
+            ffmpeg -y -v error -i /tmp/raw_cap_${PAD}.mp4 \
+              -vf "select=gte(n\,${DROP}),setpts=PTS-STARTPTS" -vsync cfr -r 30 \
+              -c:v libx264 -crf 16 -preset medium -pix_fmt yuv420p -an shard_out/cap_${PAD}.mp4
+            ffmpeg -y -v error -i /tmp/raw_nocap_${PAD}.mp4 \
+              -vf "select=gte(n\,${DROP}),setpts=PTS-STARTPTS" -vsync cfr -r 30 \
+              -c:v libx264 -crf 16 -preset medium -pix_fmt yuv420p -an shard_out/nocap_${PAD}.mp4
+          else
+            ffmpeg -y -v error -i /tmp/raw_cap_${PAD}.mp4 \
+              -c:v libx264 -crf 16 -preset medium -pix_fmt yuv420p -r 30 -video_track_timescale 15360 -an shard_out/cap_${PAD}.mp4
+            ffmpeg -y -v error -i /tmp/raw_nocap_${PAD}.mp4 \
+              -c:v libx264 -crf 16 -preset medium -pix_fmt yuv420p -r 30 -video_track_timescale 15360 -an shard_out/nocap_${PAD}.mp4
+          fi
+
+          GOT_CAP=$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 shard_out/cap_${PAD}.mp4)
+          GOT_NOCAP=$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 shard_out/nocap_${PAD}.mp4)
+          echo "Shard $PAD frames: cap=$GOT_CAP nocap=$GOT_NOCAP (expected=$EXPECTED)"
+          test "$GOT_CAP" -eq "$EXPECTED"
+          test "$GOT_NOCAP" -eq "$EXPECTED"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: render-shard-${{ matrix.shard }}
+          path: shard_out/
+          retention-days: 3
+
+  assemble-and-qc:
+    if: github.event.inputs.mode == 'full'
+    needs: render-shard
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ffmpeg & Python CV packages
+        shell: bash -eo pipefail {0}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          python3 -m pip install --quiet numpy pillow opencv-python-headless
+      - name: Download all 20 shards + verified audio mix
+        shell: bash -eo pipefail {0}
+        run: |
+          mkdir -p dl_shards dl_audio final_out/qa_final/mp4_frames
+          for i in $(seq 0 19); do
+            gh run download "${{ github.run_id }}" -n "render-shard-${i}" -D dl_shards || true
+          done
+          gh run download "${{ github.event.inputs.audio_run_id }}" -n mirror-field-audio-mix -D dl_audio
+          ls -lh dl_shards/ dl_audio/
+      - name: Concat Annex-B TS shards + mux mix_hi.wav + run full Gate 4 QC
+        shell: bash -eo pipefail {0}
+        run: |
+          mkdir -p ts_cap ts_nocap
+          > list_cap.txt
+          > list_nocap.txt
+          for i in $(seq -w 0 19); do
+            if [ -f "dl_shards/cap_${i}.mp4" ]; then
+              ffmpeg -y -v error -i "dl_shards/cap_${i}.mp4" -c copy -bsf:v h264_mp4toannexb "ts_cap/${i}.ts"
+              ffmpeg -y -v error -i "dl_shards/nocap_${i}.mp4" -c copy -bsf:v h264_mp4toannexb "ts_nocap/${i}.ts"
+              echo "file '$(pwd)/ts_cap/${i}.ts'" >> list_cap.txt
+              echo "file '$(pwd)/ts_nocap/${i}.ts'" >> list_nocap.txt
+            fi
+          done
+
+          ffmpeg -y -v error -f concat -safe 0 -i list_cap.txt \
+            -vf "setpts=N/(30*TB)" -r 30 -c:v libx264 -crf 16 -preset medium -pix_fmt yuv420p -an /tmp/mf_cap_silent.mp4
+          ffmpeg -y -v error -f concat -safe 0 -i list_nocap.txt \
+            -vf "setpts=N/(30*TB)" -r 30 -c:v libx264 -crf 16 -preset medium -pix_fmt yuv420p -an /tmp/mf_nocap.mp4
+
+          ffmpeg -y -v error -i /tmp/mf_cap_silent.mp4 -i dl_audio/mix_hi.wav \
+            -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -ar 48000 -shortest -movflags +faststart \
+            final_out/mirror_field_hi_1080.mp4
+          cp dl_audio/CREDITS_SFX.md final_out/CREDITS_SFX.md || true
+
+          ffprobe -v error -show_format -show_streams final_out/mirror_field_hi_1080.mp4 > final_out/qa_final/ffprobe.txt
+          NB=$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 final_out/mirror_field_hi_1080.mp4)
+          echo "FINAL FRAMES: $NB" | tee final_out/qa_final/summary.txt
+
+          ffmpeg -v info -i final_out/mirror_field_hi_1080.mp4 -vf "freezedetect=n=0.001:d=0.2" -f null - 2>&1 | grep -E "freeze_start|freeze_end|freeze_duration" > final_out/qa_final/freezedetect.txt || echo "NO FREEZES DETECTED" > final_out/qa_final/freezedetect.txt
+          ffmpeg -v info -i final_out/mirror_field_hi_1080.mp4 -filter_complex "ebur128=peak=true" -f null - 2>&1 | tail -n 16 > final_out/qa_final/ebur128.txt
+
+          set +e
+          python3 checkers/flaw_scan.py /tmp/mf_nocap.mp4 final_out/qa_final/flaws --meta shorts/mirror_field/flaw_meta.json --sheets 16 > final_out/qa_final/flaw_scan.txt 2>&1
+          FLAW_RC=$?
+          set -e
+          echo "FLAW_SCAN_EXIT=$FLAW_RC" | tee -a final_out/qa_final/summary.txt
+
+          python3 - <<'PY'
+          import os, subprocess
+          from PIL import Image, ImageDraw
+
+          mp4 = "final_out/mirror_field_hi_1080.mp4"
+          out_dir = "final_out/qa_final/mp4_frames"
+          spots = [
+              ("01_f0", 0), ("02_f45", 45), ("03_f95", 95), ("04_f132", 132),
+              ("05_f178", 178), ("06_f252", 252), ("07_f370", 370), ("08_f525", 525),
+              ("09_f635", 635), ("10_f715", 715), ("11_f868", 868), ("12_f945", 945),
+              ("13_f1045", 1045), ("14_f1145", 1145), ("15_f1236", 1236), ("16_f1265", 1265),
+          ]
+          # Single-pass frame grab
+          sel = "+".join(f"eq(n\\,{fr})" for _, fr in spots)
+          subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", mp4, "-vf", f"select='{sel}'", "-vsync", "0", f"{out_dir}/raw_%02d.png"], check=True)
+          tiles = []
+          for idx, (name, fr) in enumerate(spots, 1):
+              src = os.path.join(out_dir, f"raw_{idx:02d}.png")
+              dst = os.path.join(out_dir, f"{name}.png")
+              os.rename(src, dst)
+              im = Image.open(dst).convert("RGB").resize((270, 480), Image.LANCZOS)
+              dr = ImageDraw.Draw(im)
+              dr.rectangle([0, 0, 270, 24], fill=(15, 18, 28))
+              dr.text((6, 5), f"{name} (f={fr})", fill=(255, 240, 180))
+              tiles.append(im)
+          sheet = Image.new("RGB", (4 * 270, 4 * 480), (15, 18, 28))
+          for i, im in enumerate(tiles):
+              sheet.paste(im, ((i % 4) * 270, (i // 4) * 480))
+          sheet.save("final_out/qa_final/mp4_contact_sheet.jpg", quality=92)
+          PY
+
+          cat final_out/qa_final/summary.txt
+          cat final_out/qa_final/ebur128.txt
+          cat final_out/qa_final/freezedetect.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: final-mirror-field-video
+          path: final_out/
+          retention-days: 7

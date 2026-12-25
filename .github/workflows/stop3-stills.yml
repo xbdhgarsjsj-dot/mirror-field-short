@@ -1,0 +1,193 @@
+name: Stop 3 Set Stills (7 Parallel Shards) + Checks + CIELAB Audit
+
+on:
+  workflow_dispatch:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --legacy-peer-deps
+      - name: Typecheck + pirate_ship check + mirror_field checks.ts
+        shell: bash -eo pipefail {0}
+        run: |
+          npm run typecheck
+          npm run check
+          npx esbuild shorts/mirror_field/checks.ts --bundle --platform=node --outfile=out/checks.cjs --log-level=error
+          mkdir -p qa_checks
+          node out/checks.cjs | tee qa_checks/checks_mirror_field.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stop3-checks
+          path: qa_checks/
+
+  stills-shard:
+    needs: checks
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 7
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Node deps & fetch Poly Haven assets & Montserrat font
+        run: |
+          npm install --legacy-peer-deps
+          npm run fetch-assets
+          mkdir -p public/fonts
+          curl -fsSL "https://github.com/google/fonts/raw/main/ofl/montserrat/Montserrat%5Bwght%5D.ttf" -o public/fonts/Montserrat-ExtraBold.ttf || true
+      - name: Bundle & render Stop 3 stills shard ${{ matrix.shard }}
+        run: |
+          mkdir -p qa_shard
+          npx remotion bundle shorts/mirror_field/index.ts --out-dir /tmp/bundle_mf --log=error
+          python3 - <<'PY'
+          import subprocess, time
+
+          shard = int("${{ matrix.shard }}")
+          stills = [
+              ("01_noon_hook_f0", 0, True),
+              ("02_noon_mirror_macro", 45, False),
+              ("03_village_laugh", 95, False),
+              ("04_neighbor_charpai", 132, True),
+              ("05_neighbor_taunt", 178, False),
+              ("06_farmer_tying", 252, True),
+              ("07_night_boars", 370, True),
+              ("08_dawn_birds_scarecrow", 525, True),
+              ("09_dusk_taunt", 635, False),
+              ("10_storm_shatter", 715, True),
+              ("11_bulb_hang", 868, False),
+              ("12_midnight_eyes", 1045, True),
+              ("13_midnight_boars_flee", 1145, False),
+              ("14_morning_payoff", 1236, True),
+          ]
+          mine = [s for i, s in enumerate(stills) if i % 7 == shard]
+          for name, fr, hero in mine:
+              t0 = time.time()
+              out540 = f"qa_shard/{name}_540.png"
+              subprocess.run([
+                  "npx", "remotion", "still", "/tmp/bundle_mf", "MirrorField", out540,
+                  f"--frame={fr}", "--scale=0.5", "--gl=swangle", "--timeout=180000", "--log=error"
+              ], check=True)
+              print(f"[shard {shard}] {name} 540 done in {time.time()-t0:.1f}s", flush=True)
+              if hero:
+                  t1 = time.time()
+                  out1080 = f"qa_shard/{name}_1080.png"
+                  subprocess.run([
+                      "npx", "remotion", "still", "/tmp/bundle_mf", "MirrorField", out1080,
+                      f"--frame={fr}", "--scale=1.0", "--gl=swangle", "--timeout=180000", "--log=error"
+                  ], check=True)
+                  print(f"[shard {shard}] {name} 1080 done in {time.time()-t1:.1f}s", flush=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stop3-shard-${{ matrix.shard }}
+          path: qa_shard/
+
+  compose:
+    needs: [checks, stills-shard]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dl
+      - name: Compose contact sheet + hero crops + CIELAB report
+        run: |
+          python3 -m pip install --quiet numpy pillow opencv-python-headless
+          mkdir -p qa_out
+          cp dl/stop3-checks/checks_mirror_field.txt qa_out/
+          python3 - <<'PY'
+          import glob, os, shutil
+          from PIL import Image, ImageDraw
+          import numpy as np, cv2
+
+          order = [
+              ("01_noon_hook_f0", 0), ("02_noon_mirror_macro", 45), ("03_village_laugh", 95),
+              ("04_neighbor_charpai", 132), ("05_neighbor_taunt", 178), ("06_farmer_tying", 252),
+              ("07_night_boars", 370), ("08_dawn_birds_scarecrow", 525), ("09_dusk_taunt", 635),
+              ("10_storm_shatter", 715), ("11_bulb_hang", 868), ("12_midnight_eyes", 1045),
+              ("13_midnight_boars_flee", 1145), ("14_morning_payoff", 1236),
+          ]
+          found = {}
+          for p in glob.glob("dl/stop3-shard-*/*.png"):
+              fn = os.path.basename(p)
+              found[fn] = p
+              shutil.copy2(p, f"qa_out/{fn}")
+
+          cielab_lines = []
+          for name, fr in order:
+              p = found.get(f"{name}_540.png")
+              if not p:
+                  cielab_lines.append(f"{name:24s} f={fr:4d} | MISSING")
+                  continue
+              bgr = cv2.imread(p)
+              lab = cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB).astype(np.float32)
+              L = lab[:, :, 0] * (100.0 / 255.0)
+              a = lab[:, :, 1] - 128.0
+              b = lab[:, :, 2] - 128.0
+              C = np.sqrt(a*a + b*b)
+              L50, L90 = np.percentile(L, 50), np.percentile(L, 90)
+              C90 = np.percentile(C, 90)
+              blk = float((L < 5.0).mean() * 100.0)
+              mask = C > 12.0
+              if mask.any():
+                  ang = (np.degrees(np.arctan2(b[mask], a[mask])) + 360.0) % 360.0
+                  ob = float(((ang >= 30) & (ang < 110)).mean() * 100.0)
+                  gr = float(((ang >= 110) & (ang < 200)).mean() * 100.0)
+                  bv = float(((ang >= 200) & (ang < 320)).mean() * 100.0)
+                  pr = float(((ang >= 320) | (ang < 30)).mean() * 100.0)
+              else:
+                  ob = gr = bv = pr = 0.0
+              line = f"{name:24s} f={fr:4d} | L50={L50:4.1f} L90-50={L90-L50:4.1f} C90={C90:4.1f} blk={blk:4.1f}% | OB={ob:4.1f}% G={gr:4.1f}% BV={bv:4.1f}% PR={pr:4.1f}%"
+              print(line)
+              cielab_lines.append(line)
+
+          with open("qa_out/cielab_report.txt", "w") as fh:
+              fh.write("\n".join(cielab_lines) + "\n")
+
+          cols, rows = 4, 4
+          tw, th, pad, hdr = 200, 356, 6, 20
+          sheet = Image.new("RGB", (cols*(tw+pad)+pad, rows*(th+hdr+pad)+pad), (20, 26, 38))
+          draw = ImageDraw.Draw(sheet)
+          for i, (name, fr) in enumerate(order):
+              p = found.get(f"{name}_540.png")
+              if not p: continue
+              r, c = divmod(i, cols)
+              x0, y0 = pad + c*(tw+pad), pad + r*(th+hdr+pad)
+              draw.text((x0+4, y0+3), f"{name[:16]}|f{fr}", fill=(240, 246, 255))
+              im = Image.open(p).resize((tw, th), Image.Resampling.LANCZOS)
+              sheet.paste(im, (x0, y0+hdr))
+          sheet.save("qa_out/contact_sheet_stop3.jpg", quality=92)
+
+          crops = []
+          for label, fn, box in [
+              ("f0_hook", "01_noon_hook_f0_1080.png", (100, 300, 980, 1280)),
+              ("f132_charpai", "04_neighbor_charpai_1080.png", (100, 300, 980, 1280)),
+              ("f252_tying", "06_farmer_tying_1080.png", (100, 300, 980, 1280)),
+              ("f525_scarecrow", "08_dawn_birds_scarecrow_1080.png", (80, 240, 1000, 1280)),
+              ("f1045_eyes", "12_midnight_eyes_1080.png", (80, 240, 1000, 1280)),
+              ("f1236_payoff", "14_morning_payoff_1080.png", (80, 260, 1000, 1280)),
+          ]:
+              p = found.get(fn)
+              if p:
+                  crops.append((label, Image.open(p).crop(box).resize((200, 250), Image.Resampling.LANCZOS)))
+          if crops:
+              cs = Image.new("RGB", (len(crops)*208+8, 282), (20, 26, 38))
+              cd = ImageDraw.Draw(cs)
+              for idx, (lbl, ci) in enumerate(crops):
+                  cd.text((10+idx*208, 6), lbl, fill=(240, 246, 255))
+                  cs.paste(ci, (8+idx*208, 24))
+              cs.save("qa_out/hero_crops_1080.jpg", quality=92)
+          print("Composed contact_sheet_stop3.jpg + hero_crops_1080.jpg")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stop3-stills
+          path: qa_out/
