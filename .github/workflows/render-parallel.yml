@@ -16,6 +16,11 @@ on:
         required: true
         default: ''
         type: string
+      base_render_run_id:
+        description: 'Optional earlier run ID to reuse completed render-shard-N artifacts from'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -54,6 +59,8 @@ jobs:
     if: github.event.inputs.mode == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 28
+    env:
+      GH_TOKEN: ${{ github.token }}
     strategy:
       fail-fast: false
       max-parallel: 20
@@ -61,18 +68,36 @@ jobs:
         shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     steps:
       - uses: actions/checkout@v4
+      - name: Try reusing shard ${{ matrix.shard }} from base_render_run_id
+        id: reuse
+        shell: bash -eo pipefail {0}
+        run: |
+          mkdir -p shard_out
+          BASE="${{ github.event.inputs.base_render_run_id }}"
+          PAD=$(printf "%02d" "${{ matrix.shard }}")
+          if [ -n "$BASE" ] && gh run download "$BASE" -n "render-shard-${{ matrix.shard }}" -D shard_out 2>/dev/null; then
+            if [ -f "shard_out/cap_${PAD}.mp4" ] && [ -f "shard_out/nocap_${PAD}.mp4" ]; then
+              echo "reused=true" >> "$GITHUB_OUTPUT"
+              echo "Reused shard ${{ matrix.shard }} from run $BASE"
+              exit 0
+            fi
+          fi
+          echo "reused=false" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
+        if: steps.reuse.outputs.reused != 'true'
         with:
           node-version: '22'
       - name: Install deps, ffmpeg, Poly Haven assets & Montserrat font
+        if: steps.reuse.outputs.reused != 'true'
         shell: bash -eo pipefail {0}
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           npm install --legacy-peer-deps
           npm run fetch-assets
           mkdir -p public/fonts
-          curl -fsSL "https://github.com/google/fonts/raw/main/ofl/montserrat/Montserrat%5Bwght%5D.ttf" -o public/fonts/Montserrat-ExtraBold.ttf
+          curl -fsSL --retry 3 "https://github.com/google/fonts/raw/main/ofl/montserrat/Montserrat%5Bwght%5D.ttf" -o public/fonts/Montserrat-ExtraBold.ttf
       - name: Render shard ${{ matrix.shard }} (captioned + NoCaptions, 5-frame overlap trim)
+        if: steps.reuse.outputs.reused != 'true'
         shell: bash -eo pipefail {0}
         run: |
           SHARD=${{ matrix.shard }}
@@ -107,11 +132,11 @@ jobs:
 
           npx remotion render /tmp/bundle_mf MirrorField /tmp/raw_cap_${PAD}.mp4 \
             --frames=${RSTART}-${END} --scale=1.0 --codec=h264 --crf=16 --pixel-format=yuv420p \
-            --gl=swangle --concurrency=1 --timeout=120000 --muted --log=error
+            --gl=swangle --concurrency=1 --timeout=240000 --muted --log=error
 
           npx remotion render /tmp/bundle_mf MirrorFieldNoCaptions /tmp/raw_nocap_${PAD}.mp4 \
             --frames=${RSTART}-${END} --scale=1.0 --codec=h264 --crf=16 --pixel-format=yuv420p \
-            --gl=swangle --concurrency=1 --timeout=120000 --muted --log=error
+            --gl=swangle --concurrency=1 --timeout=240000 --muted --log=error
 
           if [ "$DROP" -gt 0 ]; then
             ffmpeg -y -v error -i /tmp/raw_cap_${PAD}.mp4 \
