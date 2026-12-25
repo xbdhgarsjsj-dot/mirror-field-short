@@ -1,0 +1,8 @@
+node_modules/
+out/
+public/tex/
+public/sky/
+audio_out/
+qa_*/
+__pycache__/
+*.pyc
