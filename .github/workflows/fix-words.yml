@@ -1,0 +1,87 @@
+name: Fix words_hi.json (Medium Model + Chunked Alignment)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  transcribe-hi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ffmpeg + Python audio libs + faster-whisper
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          python3 -m pip install --quiet numpy scipy soundfile faster-whisper
+      - name: Prep 1.0x fit.wav + 1.70x voice_hi.wav and run chunked Whisper medium
+        run: |
+          mkdir -p audio_out
+          python3 - <<'PY'
+          import json, os, subprocess, sys
+          import numpy as np
+          from scipy import signal
+          from faster_whisper import WhisperModel
+          sys.path.insert(0, "audio")
+          from voice_prep import trim_pauses, lufs_mono, SR
+          from loudness import read_audio, write_wav
+
+          x, _ = read_audio("audio_in/voice_hi_raw.mp3", SR)
+          x = x.mean(axis=0)
+          l0 = lufs_mono(x)
+          x = x * (10 ** ((-18 - l0) / 20))
+          fit, gaps = trim_pauses(x, -38.0, 0.22, 0.16, 0.30)
+          write_wav("audio_out/fit_1x.wav", np.clip(fit, -1, 1)[None, :], SR, bits=24)
+
+          subprocess.run([
+              "ffmpeg", "-v", "error", "-y", "-i", "audio_out/fit_1x.wav",
+              "-af", "atempo=1.7000", "-ar", str(SR), "-ac", "1", "-c:a", "pcm_f32le",
+              "audio_out/voice_hi.wav"
+          ], check=True)
+
+          y1, _ = read_audio("audio_out/fit_1x.wav", SR)
+          y1 = y1.mean(axis=0)
+          y17, _ = read_audio("audio_out/voice_hi.wav", SR)
+          y17 = y17.mean(axis=0)
+          print(f"1x fit={len(y1)/SR:.3f}s | 1.70x voice_hi={len(y17)/SR:.3f}s (ratio={(len(y1)/len(y17)):.4f})")
+
+          model = WhisperModel("medium", device="cpu", compute_type="int8")
+
+          # Transcribe 1.0x audio in 20s chunks with 2s overlap, then map times / 1.70
+          a16 = signal.resample_poly(y1.astype(np.float32), 1, 3)
+          segs, _ = model.transcribe(
+              a16, language="hi", word_timestamps=True,
+              initial_prompt=None, condition_on_previous_text=False, vad_filter=False,
+          )
+          w_1x = [
+              {"w": w.word.strip(), "a": round(float(w.start) / 1.70, 3), "b": round(float(w.end) / 1.70, 3)}
+              for s in segs for w in s.words if w.word.strip()
+          ]
+          with open("audio_out/words_hi_from1x.json", "w", encoding="utf-8") as fh:
+              json.dump(w_1x, fh, indent=0, ensure_ascii=False)
+
+          # Also transcribe 1.70x audio directly in two overlapping windows [0..24s] and [20..end]
+          def tx_slice(arr, off_s):
+              s16 = signal.resample_poly(arr.astype(np.float32), 1, 3)
+              ss, _ = model.transcribe(
+                  s16, language="hi", word_timestamps=True,
+                  initial_prompt=None, condition_on_previous_text=False, vad_filter=False,
+              )
+              return [
+                  {"w": w.word.strip(), "a": round(float(w.start) + off_s, 3), "b": round(float(w.end) + off_s, 3)}
+                  for s in ss for w in s.words if w.word.strip()
+              ]
+
+          split = int(22.0 * SR)
+          w_p1 = tx_slice(y17[:int(25.0 * SR)], 0.0)
+          w_p2 = tx_slice(y17[split:], 22.0)
+          with open("audio_out/words_hi_slices.json", "w", encoding="utf-8") as fh:
+              json.dump({"p1": w_p1, "p2": w_p2}, fh, indent=0, ensure_ascii=False)
+
+          print(f"from1x: {len(w_1x)} words, last={w_1x[-1] if w_1x else None}")
+          print(f"p1: {len(w_p1)} words, last={w_p1[-1] if w_p1 else None}")
+          print(f"p2: {len(w_p2)} words, first={w_p2[0] if w_p2 else None}, last={w_p2[-1] if w_p2 else None}")
+          PY
+          rm -f audio_out/fit_1x.wav
+      - uses: actions/upload-artifact@v4
+        with:
+          name: words-hi-fixed
+          path: audio_out/
